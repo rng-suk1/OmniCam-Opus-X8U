@@ -9,6 +9,7 @@ import local.jiege.hook.common.Symbols;
 import local.jiege.hook.aicomposition.AiComposition;
 import local.jiege.hook.capture.CaptureDumps;
 import local.jiege.hook.capture.RecipeExifWriter;
+import local.jiege.hook.livephoto.Photo4kLivePhoto;
 import local.jiege.hook.filterpanel.LegacyFilterPanel;
 import local.jiege.hook.filters.FilterGroupInjector;
 import local.jiege.hook.filters.FilterCards;
@@ -176,6 +177,7 @@ public final class ModuleEntry implements IXposedHookLoadPackage, IXposedHookZyg
             AiComposition.installCamera(classLoader);
             QuickRuler.installCamera(classLoader);
             RecipeExifWriter.installCamera(classLoader);
+            Photo4kLivePhoto.installCamera(classLoader);
         }
     }
 }

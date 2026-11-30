@@ -383,9 +383,14 @@ public final class MasterColor {
             new XC_MethodHook() {
                 @Override protected void beforeHookedMethod(MethodHookParam param) {
                     String dir = liveDir.get();
+                    boolean fallback = false;
+                    if (dir == null && inMaster && enabled) {
+                        dir = previewDir;
+                        fallback = true;
+                    }
                     if (dir != null) {
                         param.args[0] = dir;
-                        Log.i(TAG, "preview LMT " + dir);
+                        Log.i(TAG, (fallback ? "live/other LMT " : "preview LMT ") + dir);
                     }
                 }
             });

@@ -49,6 +49,20 @@ internal fun OtherModesScreen(
             UiGroup(title = "拍照") {
                 CouiSettingSwitch(
                     store = store,
+                    key = ModuleSettings.PHOTO_4K_LIVE_PHOTO,
+                    title = "拍照模式 4K 实况照片",
+                    summary = "将普通拍照模式的实况视频分辨率提升至 4K/超清（4:3 2944×2208 / 16:9 3456×1936）",
+                )
+                UiDivider()
+                CouiSettingSwitch(
+                    store = store,
+                    key = ModuleSettings.MASTER_4K_LIVE_PHOTO,
+                    title = "大师模式 4K 实况照片",
+                    summary = "将大师模式的实况视频分辨率提升至 4K/超清（4:3 2944×2208 / 16:9 3456×1936）",
+                )
+                UiDivider()
+                CouiSettingSwitch(
+                    store = store,
                     key = ModuleSettings.UNLOCK_25MP,
                     title = "放宽 25MP 自动切换条件",
                     summary = "放宽照度、ISO、温控与防抖限制，需开启相机“超清优先”",

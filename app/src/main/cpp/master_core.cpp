@@ -686,7 +686,9 @@ bool bake(const Key &key, std::vector<float> &lut, int threads, const std::vecto
         if (coupled) return decode(d, key, nullptr, {r / double(n - 1), g / double(n - 1), b / double(n - 1)});
         return {axis[r][0], axis[g][1], axis[b][2]};
     };
-    const bool directHdr = (key.path == Path::Main || key.path == Path::Thumbnail) && !key.blended();
+    // 关闭 directHdr：避免 X2D (HNCS) 在大师模式 Live Photo（8-bit SDR 静态封面）下颜色异常，
+    // 统一走 render + invertOutput 与预览/实况视频色调保持一致。
+    const bool directHdr = false;
     auto nodeOutput = [&](int r, int g, int b, int &hint, float out[3]) {
         Vec3 scene = frontStage(front, lattice(r, g, b));
         if (directHdr && renderer->renderHdr(scene, out)) return;

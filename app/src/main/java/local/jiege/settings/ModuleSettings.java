@@ -182,6 +182,11 @@ public final class ModuleSettings {
     /** Record capture recipe (mode, colour engine, filter, soft light) in EXIF and display in gallery details. */
     public static final String PHOTO_RECIPE_EXIF = "photo_recipe_exif";
 
+    /** Normal photo mode: upgrade Live Photo video resolution to 4K (applies after the camera restarts). */
+    public static final String PHOTO_4K_LIVE_PHOTO = "photo_4k_live_photo";
+    /** Master mode: upgrade Live Photo video resolution to 4K (applies after the camera restarts). */
+    public static final String MASTER_4K_LIVE_PHOTO = "master_4k_live_photo";
+
     private ModuleSettings() {}
 
     public static String defaultString(String key) {
@@ -250,6 +255,8 @@ public final class ModuleSettings {
             case AI_COMPOSITION_CLOUD:
             case HIGH_PIXEL_200M_NO_FACE:
             case LEICA_WATERMARK_HASSELBLAD_BADGE:
+            case PHOTO_4K_LIVE_PHOTO:
+            case MASTER_4K_LIVE_PHOTO:
                 return false;
             case POP_HIGH_PIXEL:
             case UNLOCK_25MP:

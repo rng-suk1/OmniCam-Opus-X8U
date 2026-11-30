@@ -29,6 +29,10 @@ import local.jiege.settings.ModuleSettings;
 public final class AiComposition {
     private static final String TAG = "AiComposition";
     private static final String HELPER = "com.oplus.ocs.camera.OplusAICompositionHelper";
+    private static final String CAMERA_CONFIG = "com.oplus.camera.configure.CameraConfig";
+    private static final String FEATURE_AI_COMPOSITION = "com.oplus.camera.feature.ai_composition";
+    private static final String CONFIG_INSPIRATION_SUPPORT = "com.oplus.feature.aicomposition.inspiration.support";
+    private static final String CONFIG_REALSCENE_SUPPORT = "com.oplus.feature.aicomposition.realscene.support";
 
     private static volatile boolean delivered;
     /** The preview frame the composition processor is working on, for the cloud request. */
@@ -42,6 +46,7 @@ public final class AiComposition {
         if (!Settings.get(ModuleSettings.AI_COMPOSITION_CLOUD)) return;
         AiCompositionCloud.setClassLoader(loader);
         Log.i(TAG, "cloud composition on");
+        Log.guard(TAG, "config unlock", () -> installConfigUnlock(loader));
         Class<?> helper;
         try {
             helper = Symbols.get().cls("AiCompositionHelper");
@@ -53,6 +58,31 @@ public final class AiComposition {
         Log.guard(TAG, "streaming", () -> installStreaming(helper, loader));
         Log.guard(TAG, "tracker", () -> installTracker(helper));
         Log.guard(TAG, "reset", () -> installReset(helper));
+    }
+
+    /** X8U 原厂配置未启用 AI 灵感构图，开启模块开关时通过 CameraConfig（含混淆的 d(String,ZZ)）解锁特性入口。 */
+    private static void installConfigUnlock(ClassLoader loader) {
+        Class<?> cameraConfig = XposedHelpers.findClass(CAMERA_CONFIG, loader);
+        XC_MethodHook unlockHook = new XC_MethodHook() {
+            @Override protected void beforeHookedMethod(MethodHookParam param) {
+                if (param.args.length == 0 || !(param.args[0] instanceof String)) return;
+                String key = (String) param.args[0];
+                if (FEATURE_AI_COMPOSITION.equals(key)
+                        || CONFIG_INSPIRATION_SUPPORT.equals(key)
+                        || CONFIG_REALSCENE_SUPPORT.equals(key)) {
+                    param.setResult(Boolean.TRUE);
+                }
+            }
+        };
+        int hooked = 0;
+        for (Method m : cameraConfig.getDeclaredMethods()) {
+            Class<?>[] params = m.getParameterTypes();
+            if (m.getReturnType() == boolean.class && params.length >= 1 && params[0] == String.class) {
+                XposedBridge.hookMethod(m, unlockHook);
+                hooked++;
+            }
+        }
+        Log.i(TAG, "config unlock hooked " + hooked + " CameraConfig boolean methods");
     }
 
     /** The processor's 11 argument entry sees the RGBA preview frame the engine's buffer was made from. */

@@ -113,6 +113,8 @@ int detectP010Shift(const uint8_t *yBase, int w, int h, int stride) {
 }  // namespace
 
 void afterMasterTransform(void *in, void *out, void *param, void *bufs) {
+    // 与 master_core.cpp 中 directHdr=false 配套关闭，避免把 SDR 静态帧按 HDR 峰值二次提亮。
+    return;
     if (!in || !out || !param || !bufs) return;
     if (!isHncsFullActive()) return;
 

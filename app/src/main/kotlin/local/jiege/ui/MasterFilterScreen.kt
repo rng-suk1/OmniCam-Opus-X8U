@@ -671,6 +671,13 @@ internal fun MasterFilterScreen(
                 UiGroup(title = "预设与跨模式") {
                     CouiSettingSwitch(
                         store = settings,
+                        key = ModuleSettings.MASTER_4K_LIVE_PHOTO,
+                        title = "大师模式 4K 实况照片",
+                        summary = "将大师模式的实况视频分辨率提升至 4K/超清（4:3 2944×2208 / 16:9 3456×1936）",
+                    )
+                    UiDivider()
+                    CouiSettingSwitch(
+                        store = settings,
                         key = ModuleSettings.MASTER_PRO_EXPAND,
                         title = "专业预设展开 Pro 面板",
                         summary = "选中带参数预设时自动切入 Pro 挡",
