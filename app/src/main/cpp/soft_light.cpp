@@ -1463,8 +1463,23 @@ int renderHardwareBuffer(void *core, void *effect, const HardwareBufferInfo *in,
 }
 
 // The filter node's output of a MonoPan50 capture gets the original grain (range 1 = full).
+static std::atomic<bool> gPopFisheyeEnable{false};
+using SetEffectBoolFn = void (*)(void *, const char *, bool);
+using SetEffectStringFn = void (*)(void *, const char *, const char *);
+static SetEffectBoolFn fnSetEffectBool = nullptr;
+static SetEffectStringFn fnSetEffectString = nullptr;
+
+static void applyPopFisheye(void *effect, const char *from) {
+    if (gPopFisheyeEnable.load() && effect && fnSetEffectBool && fnSetEffectString) {
+        fnSetEffectBool(effect, "Fish Eye Enable", true);
+        fnSetEffectString(effect, "Fish Eye Layer File Path", "/odm/etc/camera/meishe_lut/fisheyelayer.rgba.bin");
+        __android_log_print(ANDROID_LOG_ERROR, TAG, "POP fisheye forced via %s effect=%p", from, effect);
+    }
+}
+
 int hookHardwareBuffer(void *core, void *effect, const HardwareBufferInfo *in, unsigned n, const HardwareBufferInfo *out,
                        const void *param, const void *metadata, int flags) {
+    applyPopFisheye(effect, "MsRenderHardwareBuffer");
     int ret = renderHardwareBuffer(core, effect, in, n, out, param, metadata, flags);
     __android_log_print(ANDROID_LOG_INFO, TAG, "MsRenderHardwareBuffer ret %d, out %p, range %d, monopan %d", ret,
                         out ? static_cast<void *>(out->buffer) : nullptr, out ? out->range : -1, int(monoPanSelected()));
@@ -1661,6 +1676,7 @@ int hookPlain(void *core, void *effect, const void *in, const void *out, int typ
 using RenderHostBuffer = int (*)(void *, void *, const void *, unsigned, const void *, const void *, int);
 RenderHostBuffer origHostBuffer;
 int hookHostBuffer(void *core, void *effect, const void *in, unsigned n, const void *out, const void *param, int flags) {
+    applyPopFisheye(effect, "MsRenderHostBuffer");
     const SoftFilter *filter = filterFor(param);
     gCaptureSoft.store(filter != nullptr);
     HostFrame f;
@@ -1689,6 +1705,7 @@ int hookHostBuffer(void *core, void *effect, const void *in, unsigned n, const v
 using RenderHdrHostBuffer = int (*)(void *, void *, const void *, unsigned, const void *, const void *, const void *, int);
 RenderHdrHostBuffer origHdrHostBuffer;
 int hookHdrHostBuffer(void *core, void *effect, const void *in, unsigned n, const void *out, const void *param, const void *meta, int flags) {
+    applyPopFisheye(effect, "MsRenderHDRHostBuffer");
     const SoftFilter *filter = filterFor(param);
     gCaptureSoft.store(filter != nullptr);
     HostFrame f;
@@ -1803,8 +1820,14 @@ void onLibraryLoadedForSoftLight(HookFunction hook, const char *name, void *hand
         slot.valid = true;
         ++hookedCount;
     }
-    __android_log_print(ANDROID_LOG_INFO, TAG, "libmsnativefilter loaded (%s, handle=%p): hooked %d exports (hwBuf=%p)",
-                        name, handle, hookedCount, slots[1].hookedAddr);
+    fnSetEffectBool = reinterpret_cast<SetEffectBoolFn>(dlsym(handle, "MsSetEffectBooleanValue"));
+    fnSetEffectString = reinterpret_cast<SetEffectStringFn>(dlsym(handle, "MsSetEffectStringValue"));
+    __android_log_print(ANDROID_LOG_INFO, TAG, "libmsnativefilter loaded (%s, handle=%p): hooked %d exports (hwBuf=%p, setBool=%p)",
+                        name, handle, hookedCount, slots[1].hookedAddr, reinterpret_cast<void *>(fnSetEffectBool));
+}
+
+extern "C" JNIEXPORT void JNICALL Java_local_jiege_hook_softlight_SoftLight_nativeSetPopFisheye(JNIEnv *, jclass, jboolean enable) {
+    gPopFisheyeEnable.store(enable != JNI_FALSE);
 }
 
 extern "C" JNIEXPORT void JNICALL Java_local_jiege_hook_softlight_SoftLight_nativeSetFocal(JNIEnv *, jclass, jfloat millimetres) {

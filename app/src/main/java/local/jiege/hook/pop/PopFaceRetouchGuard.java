@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import local.jiege.hook.common.Log;
+import local.jiege.hook.softlight.SoftLight;
 
 /**
  * POP port: rear POP captures crash the camera when a face is present. The face-base retouch node
@@ -27,6 +28,18 @@ final class PopFaceRetouchGuard {
         final Object algorithmKey = XposedHelpers.getStaticObjectField(
             XposedHelpers.findClass(SDK + "common.util.ParameterKeys", classLoader), "KEY_CAPTURE_ALGO_LIST");
         XposedHelpers.findAndHookMethod(processor, "createMetaItemInfo", tagClass, new XC_MethodHook() {
+            @Override protected void beforeHookedMethod(MethodHookParam param) {
+                try {
+                    Object tag = param.args[0];
+                    Object mode = XposedHelpers.getObjectField(tag, "mCaptureMode");
+                    boolean isRetro = (mode instanceof String) && ((String) mode).toLowerCase().contains("retro");
+                    boolean fishEye = isRetro && XposedHelpers.getBooleanField(tag, "mRetroFilterFishEyeEnable");
+                    SoftLight.nativeSetPopFisheye(fishEye);
+                    if (fishEye) {
+                        XposedHelpers.setBooleanField(tag, "mbFishEyeEnable", true);
+                    }
+                } catch (Throwable ignored) {}
+            }
             @Override protected void afterHookedMethod(MethodHookParam param) {
                 if (param.hasThrowable()) return;
                 Object tag = param.args[0];
@@ -36,6 +49,16 @@ final class PopFaceRetouchGuard {
                 Object meta = param.getResult();
                 String[] algorithms = (String[]) XposedHelpers.callMethod(meta, "get", algorithmKey);
                 Log.i(TAG, "rear POP algorithms " + Arrays.toString(algorithms));
+                try {
+                    StringBuilder fishFields = new StringBuilder();
+                    for (java.lang.reflect.Field f : tag.getClass().getDeclaredFields()) {
+                        if (f.getName().toLowerCase().contains("fish")) {
+                            f.setAccessible(true);
+                            fishFields.append(f.getName()).append("=").append(f.get(tag)).append(" ");
+                        }
+                    }
+                    if (fishFields.length() > 0) Log.i(TAG, "rear POP tag fish fields: " + fishFields);
+                } catch (Throwable ignored) {}
                 if (algorithms == null) return;
                 List<String> kept = new ArrayList<>();
                 for (String algorithm : algorithms) if (!FACE_RETOUCH.equals(algorithm)) kept.add(algorithm);

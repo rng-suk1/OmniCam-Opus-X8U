@@ -43,6 +43,8 @@ public final class ModeStateSplit {
     /** The mode a switch is entering (the mode the camera shows once it returns), null before the first switch. */
     private static volatile String currentMode;
 
+    public static String currentMode() { return currentMode; }
+
     private ModeStateSplit() {}
 
     /** One shared camera setting kept per mode. */

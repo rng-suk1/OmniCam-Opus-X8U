@@ -32,6 +32,7 @@ chown root:root "$MSNF_SOURCE" && chmod 0644 "$MSNF_SOURCE" &&
 bind_library libBasicTonePhotoX9.so
 bind_library libBasicTonePhotoX10.so
 bind_library libBasicTonePhoto.so
+bind_library libCaptureBokeh.so
 # Hybrid Mount registers each overlay it creates in KernelSU's umount list, and KernelSU unmounts the
 # list for every app whose profile does not turn that off; the profile is set only in the manager
 # and KernelSU drops it when the app is reset. The gallery needs these libraries like the camera

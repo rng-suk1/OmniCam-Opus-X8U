@@ -340,6 +340,24 @@
         "childMode": "ALGO_FLASH_MFNR"
       },
       {
+        "mode": "PREREQUISITES_TILT_SHIFT_MFNR",
+        "condition": {
+          "and": {
+            "eq": [
+              "captureMode",
+              "APS_CAPMODE_REAR_NORMAL"
+            ],
+            "not_eq": [
+              "paramsHolder->tiltshift_open",
+              0
+            ]
+          }
+        },
+        "prerequisiteResult": null,
+        "nextMode": "PREREQUISITES_HYBRIDRAW",
+        "childMode": "ALGO_MFNR"
+      },
+      {
         "mode": "PREREQUISITES_MFNR_CHDR",
         "condition": {
           "and": {
@@ -440,7 +458,7 @@
           }
         },
         "prerequisiteResult": null,
-        "nextMode": "PREREQUISITES_HYBRIDRAW",
+        "nextMode": "PREREQUISITES_TILT_SHIFT_MFNR",
         "childMode": "ALGO_EDOF"
       }
     ],
