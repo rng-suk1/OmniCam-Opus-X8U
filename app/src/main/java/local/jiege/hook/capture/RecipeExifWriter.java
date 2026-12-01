@@ -142,18 +142,95 @@ public final class RecipeExifWriter {
                         if (recipe.isEmpty()) return;
                         String encoded = recipe.encode();
                         if (encoded.isEmpty()) return;
-                        byte[] trailer = ("\n" + encoded + "\n").getBytes(StandardCharsets.UTF_8);
-                        int written = 0;
-                        while (written < trailer.length) {
-                            written += Os.pwrite(fd, trailer, written, trailer.length - written, size + written);
+                        if (injectIntoJxrsTrailer(fd, size, encoded)) {
+                            Log.i(TAG, "injected recipe into jxrs trailer: " + encoded);
+                        } else {
+                            byte[] trailer = ("\n" + encoded + "\n").getBytes(StandardCharsets.UTF_8);
+                            writeAllAt(fd, trailer, size);
+                            Log.i(TAG, "appended recipe trailer: " + encoded);
                         }
-                        Log.i(TAG, "appended recipe trailer: " + encoded);
                     } catch (Throwable error) {
                         Log.e(TAG, "append recipe trailer failed", error);
                     }
                 }
             });
         Log.i(TAG, "hardware buffer recipe hook installed");
+    }
+
+    /**
+     * 若文件末尾存在 Oplus jxrs 扩展容器（可逆水印/滤镜还原/实况等依赖该尾标），
+     * 则将配方作为标准 JSON 条目注入 jxrs 目录表内，保持 jsonStart 与所有原有条目 offset 不变，
+     * 并更新末尾 jxrs + metaLen，避免破坏相册去除水印等功能。
+     */
+    private static boolean injectIntoJxrsTrailer(FileDescriptor fd, long size, String encoded) {
+        try {
+            if (size < 11L) return false;
+            byte[] tail = new byte[8];
+            if (readAllAt(fd, tail, size - 8L) != 8) return false;
+            if (tail[0] != 'j' || tail[1] != 'x' || tail[2] != 'r' || tail[3] != 's') {
+                return false;
+            }
+            int metaLen = (tail[4] & 0xFF)
+                | ((tail[5] & 0xFF) << 8)
+                | ((tail[6] & 0xFF) << 16)
+                | ((tail[7] & 0xFF) << 24);
+            if (metaLen < 11 || metaLen > 65536 || metaLen > size) return false;
+
+            long jsonStart = size - metaLen;
+            int jsonWithNullLen = metaLen - 8;
+            byte[] jsonWithNull = new byte[jsonWithNullLen];
+            if (readAllAt(fd, jsonWithNull, jsonStart) != jsonWithNullLen) return false;
+            int jsonLen = jsonWithNullLen - 1;
+            if (jsonWithNull[jsonLen] != 0 || jsonWithNull[0] != '[' || jsonWithNull[jsonLen - 1] != ']') {
+                return false;
+            }
+
+            String escaped = encoded.replace("\\", "\\\\").replace("\"", "\\\"");
+            // 注意：libgallery_fileextender.so 的 TabInfo::name 为 50 字节定长缓冲区，
+            // name 必须保持短固定值，配方正文放在额外 JSON 字段 recipe 中（nlohmann::json 自动忽略未知键）。
+            String entry = (jsonLen > 2 ? "," : "")
+                + "{\"length\":0,\"name\":\"omnicam.recipe\",\"offset\":0,\"version\":1,\"recipe\":\"" + escaped + "\"}";
+            byte[] entryBytes = entry.getBytes(StandardCharsets.UTF_8);
+
+            int newJsonLen = jsonLen + entryBytes.length;
+            int newMetaLen = newJsonLen + 9;
+            byte[] out = new byte[newMetaLen];
+            System.arraycopy(jsonWithNull, 0, out, 0, jsonLen - 1);
+            System.arraycopy(entryBytes, 0, out, jsonLen - 1, entryBytes.length);
+            out[newJsonLen - 1] = ']';
+            out[newJsonLen] = 0;
+            out[newJsonLen + 1] = 'j';
+            out[newJsonLen + 2] = 'x';
+            out[newJsonLen + 3] = 'r';
+            out[newJsonLen + 4] = 's';
+            out[newJsonLen + 5] = (byte) (newMetaLen & 0xFF);
+            out[newJsonLen + 6] = (byte) ((newMetaLen >>> 8) & 0xFF);
+            out[newJsonLen + 7] = (byte) ((newMetaLen >>> 16) & 0xFF);
+            out[newJsonLen + 8] = (byte) ((newMetaLen >>> 24) & 0xFF);
+
+            writeAllAt(fd, out, jsonStart);
+            return true;
+        } catch (Throwable error) {
+            Log.e(TAG, "inject recipe into jxrs trailer failed", error);
+            return false;
+        }
+    }
+
+    private static int readAllAt(FileDescriptor fd, byte[] buf, long offset) throws Exception {
+        int total = 0;
+        while (total < buf.length) {
+            int n = Os.pread(fd, buf, total, buf.length - total, offset + total);
+            if (n <= 0) break;
+            total += n;
+        }
+        return total;
+    }
+
+    private static void writeAllAt(FileDescriptor fd, byte[] buf, long offset) throws Exception {
+        int written = 0;
+        while (written < buf.length) {
+            written += Os.pwrite(fd, buf, written, buf.length - written, offset + written);
+        }
     }
 
     private static PhotoRecipe buildCurrentRecipe() {

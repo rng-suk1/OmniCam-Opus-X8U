@@ -43,7 +43,7 @@ public final class SoftLight {
     private static native void nativeSetMasterMode(boolean master);
     private static native void nativeSetHncsGrain(boolean masterMode, boolean enabled, int type, int amount, int size, int roughness, int color);
     private static native void nativeSetX100viGrain(boolean masterMode, boolean enabled, int strength, int size, boolean isAcros);
-    public static native void nativeSetPopFisheye(boolean enable);
+    public static native void nativeSetPopFisheye(boolean enable, boolean disableLut);
 
     private static volatile String lastHncsGrainState;
     private static volatile String lastX100viGrainState;

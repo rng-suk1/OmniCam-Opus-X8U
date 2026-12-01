@@ -139,7 +139,7 @@ public final class GalleryRecipeDetails {
             if (pfd == null) return null;
             long size = pfd.getStatSize();
             if (size <= 0) return null;
-            int readLen = (int) Math.min(512L, size);
+            int readLen = (int) Math.min(2048L, size);
             try (FileInputStream fis = new FileInputStream(pfd.getFileDescriptor())) {
                 fis.getChannel().position(size - readLen);
                 byte[] buf = new byte[readLen];

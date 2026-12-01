@@ -1464,6 +1464,7 @@ int renderHardwareBuffer(void *core, void *effect, const HardwareBufferInfo *in,
 
 // The filter node's output of a MonoPan50 capture gets the original grain (range 1 = full).
 static std::atomic<bool> gPopFisheyeEnable{false};
+static std::atomic<bool> gPopFisheyeDisableLut{false};
 using SetEffectBoolFn = void (*)(void *, const char *, bool);
 using SetEffectStringFn = void (*)(void *, const char *, const char *);
 static SetEffectBoolFn fnSetEffectBool = nullptr;
@@ -1473,7 +1474,11 @@ static void applyPopFisheye(void *effect, const char *from) {
     if (gPopFisheyeEnable.load() && effect && fnSetEffectBool && fnSetEffectString) {
         fnSetEffectBool(effect, "Fish Eye Enable", true);
         fnSetEffectString(effect, "Fish Eye Layer File Path", "/odm/etc/camera/meishe_lut/fisheyelayer.rgba.bin");
-        __android_log_print(ANDROID_LOG_ERROR, TAG, "POP fisheye forced via %s effect=%p", from, effect);
+        if (gPopFisheyeDisableLut.load()) {
+            fnSetEffectBool(effect, "Disable Lut Pass", true);
+        }
+        __android_log_print(ANDROID_LOG_ERROR, TAG, "POP fisheye forced via %s effect=%p disableLut=%d",
+                            from, effect, int(gPopFisheyeDisableLut.load()));
     }
 }
 
@@ -1826,8 +1831,9 @@ void onLibraryLoadedForSoftLight(HookFunction hook, const char *name, void *hand
                         name, handle, hookedCount, slots[1].hookedAddr, reinterpret_cast<void *>(fnSetEffectBool));
 }
 
-extern "C" JNIEXPORT void JNICALL Java_local_jiege_hook_softlight_SoftLight_nativeSetPopFisheye(JNIEnv *, jclass, jboolean enable) {
+extern "C" JNIEXPORT void JNICALL Java_local_jiege_hook_softlight_SoftLight_nativeSetPopFisheye(JNIEnv *, jclass, jboolean enable, jboolean disableLut) {
     gPopFisheyeEnable.store(enable != JNI_FALSE);
+    gPopFisheyeDisableLut.store(disableLut != JNI_FALSE);
 }
 
 extern "C" JNIEXPORT void JNICALL Java_local_jiege_hook_softlight_SoftLight_nativeSetFocal(JNIEnv *, jclass, jfloat millimetres) {

@@ -47,7 +47,16 @@ public final class PhotoRecipe {
         if (raw == null || raw.isEmpty()) return null;
         int idx = raw.indexOf(PREFIX);
         if (idx < 0) return null;
-        String body = raw.substring(idx + PREFIX.length()).trim();
+        int start = idx + PREFIX.length();
+        int end = raw.length();
+        for (int i = start; i < raw.length(); i++) {
+            char c = raw.charAt(i);
+            if (c == '"' || c == '\n' || c == '\r' || c == '\0' || c == '}') {
+                end = i;
+                break;
+            }
+        }
+        String body = raw.substring(start, end).trim();
         if (body.isEmpty()) return null;
         String mode = null;
         String engine = null;
