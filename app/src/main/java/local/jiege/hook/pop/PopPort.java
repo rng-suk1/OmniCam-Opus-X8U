@@ -45,5 +45,15 @@ public final class PopPort {
         } catch (Throwable error) {
             Log.e(TAG, "POP soft focus temperature hook unavailable", error);
         }
+        try {
+            PopSdrJpegCompat.install(classLoader);
+        } catch (Throwable error) {
+            Log.e(TAG, "POP SDR JPEG compat hook unavailable", error);
+        }
+        try {
+            PopFisheyeSupport.install(classLoader);
+        } catch (Throwable error) {
+            Log.e(TAG, "POP fisheye support hook unavailable", error);
+        }
     }
 }

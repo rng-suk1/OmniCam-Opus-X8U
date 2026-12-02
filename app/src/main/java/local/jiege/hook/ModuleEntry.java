@@ -56,6 +56,7 @@ import local.jiege.hook.xpan.XpanLivePhoto;
 import local.jiege.hook.xpan.XpanViewfinderClean;
 import local.jiege.hook.video.OpenGateFps;
 import local.jiege.hook.video.OpenGateLenses;
+import local.jiege.hook.video.OpenGateX8u;
 import local.jiege.hook.video.VideoFilterHighSpec;
 import local.jiege.hook.x10.X10FilterPort;
 
@@ -164,6 +165,8 @@ public final class ModuleEntry implements IXposedHookLoadPackage, IXposedHookZyg
             ModeStateSplit.installCamera(classLoader);
             ProParamsSplit.installCamera(classLoader);
             VideoFilterHighSpec.installCamera(classLoader);
+            OpenGateX8u.installCamera(classLoader);
+            OpenGateFps.installCamera(classLoader);
             NaturalMode.installCamera(classLoader);
             Unlock25mp.installCamera(classLoader);
             ModelSpoof.installCamera(classLoader);
