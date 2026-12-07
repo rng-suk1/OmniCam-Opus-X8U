@@ -6,10 +6,15 @@ import de.robv.android.xposed.XposedBridge;
 import de.robv.android.xposed.XposedHelpers;
 import java.lang.reflect.Method;
 import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 import local.jiege.hook.common.Log;
 import local.jiege.hook.common.Lut3dInvalidate;
 import local.jiege.hook.common.Reflection;
 import local.jiege.hook.common.Symbols;
+import local.jiege.hook.softlight.SoftLight;
 
 /**
  * GR port: carries the GR image settings (saturation, tone, contrast, clarity, ...) to preview
@@ -22,6 +27,19 @@ import local.jiege.hook.common.Symbols;
 final class GrEffectTransport {
     private static final String TAG = "RicohGrPort";
     private static final String GR_LMT_DIR = "/data/user/0/com.oplus.camera/files/ricoh_gr/lmt";
+    private static final String SDK = "com.oplus.ocs.camera.";
+    private static final String FILTER_NODE = "aps_algo_filter";
+    private static final List<String> AFTER_FILTER = Arrays.asList("aps_algo_eye_enhance", "aps_algo_super_text",
+        "aps_algo_starburst", "aps_algo_fish_eye", "aps_algo_rotate_mirror", "aps_algo_tilt_shift", "aps_algo_watermark");
+    private static final String[][] GR_FILM_GRAIN = {
+        {"KEY_FILTER_GRAIN_TYPE", "2"},
+        {"KEY_FILTER_GRAIN_HIGHTLIGHT", "0.85"},
+        {"KEY_FILTER_GRAIN_ROUGHNESS", "0.33"},
+        {"KEY_FILTER_GRAIN_COLOR_RATIO", "0.7"},
+        {"KEY_FILTER_GRAIN_MIDTONES", "0.9"},
+        {"KEY_FILTER_GRAIN_SHADOWS", "0.89"},
+        {"KEY_FILTER_GRAIN_FINALLY_ENABLE", "true"},
+    };
 
     private GrEffectTransport() {}
 
@@ -30,6 +48,7 @@ final class GrEffectTransport {
         Log.guard(TAG, "GR preview LUT", () -> hookPreviewLut(symbols, classLoader));
         Log.guard(TAG, "GR capture stage", () -> hookCaptureStage(symbols, classLoader));
         Log.guard(TAG, "GR SDK request", () -> hookSdkRequest(symbols, classLoader));
+        Log.guard(TAG, "GR APS filter node", () -> hookApsMeta(symbols, classLoader));
     }
 
     private static void hookPreviewLut(final Symbols symbols, ClassLoader classLoader) {
@@ -117,6 +136,57 @@ final class GrEffectTransport {
                 }
             }
         });
+    }
+
+    private static void hookApsMeta(final Symbols symbols, ClassLoader classLoader) {
+        final Class<?> keyClass = XposedHelpers.findClass(SDK + "common.util.ParameterKeys", classLoader);
+        final Object algorithmKey = XposedHelpers.getStaticObjectField(keyClass, "KEY_CAPTURE_ALGO_LIST");
+        final Object filterTypeKey = XposedHelpers.getStaticObjectField(keyClass, "KEY_FILTER_TYPE");
+        XposedHelpers.findAndHookMethod(SDK + "consumer.ApsProcessor", classLoader, "createMetaItemInfo",
+            SDK + "common.util.CameraRequestTag", new XC_MethodHook() {
+                @Override protected void afterHookedMethod(MethodHookParam param) {
+                    if (param.hasThrowable() || !GrState.isGrMode()) return;
+                    try {
+                        Object meta = param.getResult();
+                        if (meta == null) return;
+                        String[] algorithms = (String[]) XposedHelpers.callMethod(meta, "get", algorithmKey);
+                        if (algorithms == null) return;
+                        List<String> updated = new ArrayList<>(Arrays.asList(algorithms));
+                        boolean injected = false;
+                        if (!updated.contains(FILTER_NODE)) {
+                            int insertion = updated.size();
+                            for (int i = 0; i < updated.size(); i++) {
+                                if (AFTER_FILTER.contains(updated.get(i))) {
+                                    insertion = i;
+                                    break;
+                                }
+                            }
+                            updated.add(insertion, FILTER_NODE);
+                            XposedHelpers.callMethod(meta, "setParameter", algorithmKey, (Object) updated.toArray(new String[0]));
+                            if (XposedHelpers.callMethod(meta, "get", filterTypeKey) == null) {
+                                XposedHelpers.callMethod(meta, "setParameter", filterTypeKey, "");
+                            }
+                            injected = true;
+                        }
+                        byte[] effect = loadEffectBytes(symbols);
+                        if (effect != null && effect.length >= 52) {
+                            ByteBuffer bb = ByteBuffer.wrap(effect).order(ByteOrder.LITTLE_ENDIAN);
+                            float particleAmount = bb.getFloat(44);
+                            float particleSize = bb.getFloat(48);
+                            Object filterType = XposedHelpers.callMethod(meta, "get", filterTypeKey);
+                            boolean isBw = filterType != null && filterType.toString().contains("bw");
+                            SoftLight.syncGrGrain(particleAmount, particleSize, isBw);
+                            if (particleAmount > 0.0f) {
+                                Log.i(TAG, "GR capture GPU grain synced: particle=" + particleAmount + "/" + particleSize + " bw=" + isBw);
+                            }
+                        } else {
+                            SoftLight.syncGrGrain(0.0f, 0.0f, false);
+                        }
+                    } catch (Throwable error) {
+                        Log.e(TAG, "GR APS filter node injection failed", error);
+                    }
+                }
+            });
     }
 
     private static Bundle effectBundle(byte[] effect) {

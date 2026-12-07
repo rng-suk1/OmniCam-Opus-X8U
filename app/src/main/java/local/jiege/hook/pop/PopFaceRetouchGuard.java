@@ -6,7 +6,9 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import local.jiege.hook.common.Log;
+import local.jiege.hook.common.Settings;
 import local.jiege.hook.softlight.SoftLight;
+import local.jiege.settings.ModuleSettings;
 
 /**
  * POP port: rear POP captures crash the camera when a face is present. The face-base retouch node
@@ -37,9 +39,11 @@ final class PopFaceRetouchGuard {
                     Object tag = param.args[0];
                     Object mode = XposedHelpers.getObjectField(tag, "mCaptureMode");
                     boolean isRetro = (mode instanceof String) && ((String) mode).toLowerCase().contains("retro");
-                    boolean fishEye = isRetro && XposedHelpers.getBooleanField(tag, "mRetroFilterFishEyeEnable");
+                    boolean fishEye = isRetro && (XposedHelpers.getBooleanField(tag, "mRetroFilterFishEyeEnable")
+                            || PopFisheyeSupport.lensRequested());
                     boolean defaultFilter = false;
                     if (fishEye) {
+                        XposedHelpers.setBooleanField(tag, "mRetroFilterFishEyeEnable", true);
                         XposedHelpers.setBooleanField(tag, "mbFishEyeEnable", true);
                         boolean filterOpen = XposedHelpers.getBooleanField(tag, "mbFilterOpen");
                         Object filterType = XposedHelpers.getObjectField(tag, "mFilterType");
@@ -50,6 +54,15 @@ final class PopFaceRetouchGuard {
                         }
                     }
                     SoftLight.nativeSetPopFisheye(fishEye, defaultFilter);
+                    boolean popSdr = false;
+                    if (isRetro) {
+                        try {
+                            popSdr = !XposedHelpers.getBooleanField(tag, "mbUltraHdrEnable");
+                        } catch (Throwable t) {
+                            popSdr = Settings.get(ModuleSettings.POP_SDR_STYLE);
+                        }
+                    }
+                    SoftLight.nativeSetPopSdr(popSdr);
                 } catch (Throwable ignored) {}
             }
             @Override protected void afterHookedMethod(MethodHookParam param) {

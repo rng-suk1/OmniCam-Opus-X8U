@@ -17,6 +17,8 @@ void installBigAllocTrace(HookFunction hook);
 
 // POP port: redirect POP retro settings and Meishe LUT reads to the app-private copies.
 void installPopPathRemap(HookFunction hook);
+// POP SDR JPEG compat: convert P010 APSBuffer to NV21 before jpegCodecProcess.
+void onLibraryLoadedForPopSdr(HookFunction hook, const char *name, void *handle);
 
 // Natural photo mode (natural_mode.cpp): the edited tuning json and the softening, both per photo.
 void onLibraryLoadedForNatural(const char *name);

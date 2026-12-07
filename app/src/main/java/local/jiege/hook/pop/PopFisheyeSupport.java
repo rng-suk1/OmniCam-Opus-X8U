@@ -141,19 +141,6 @@ final class PopFisheyeSupport {
                                     Log.e(TAG, "capture flag failed", t);
                                 }
                             }
-                            try {
-                                Class<?> fKeys = XposedHelpers.findClass(FILTER_KEYS, classLoader);
-                                Object ccdKey = XposedHelpers.getStaticObjectField(
-                                        fKeys, "RETRO_CCD_FISHEYE_OPEN");
-                                XposedHelpers.callMethod(meta, "setParameter", ccdKey, Boolean.TRUE);
-                                if (LOGGED.add("ccd")) {
-                                    Log.i(TAG, "capture request carries RETRO_CCD_FISHEYE_OPEN = true");
-                                }
-                            } catch (Throwable t) {
-                                if (LOGGED.add("ccdError")) {
-                                    Log.e(TAG, "ccd fisheye key failed", t);
-                                }
-                            }
                         }
                     });
         } catch (Throwable t) {

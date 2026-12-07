@@ -3278,8 +3278,8 @@
   {
     "VendorTag": "com.oplus.camera.master.video.feature.list",
     "Type": "Int32",
-    "Count": "1",
-    "Value": "1"
+    "Count": "12",
+    "Value": "1,1,1,0,1,1,1,2,1,1,1,1"
   },
   {
     "VendorTag": "com.oplus.800t.and.cyberpunk.filter.support",

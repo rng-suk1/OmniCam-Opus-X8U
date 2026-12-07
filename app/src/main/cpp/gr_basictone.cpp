@@ -125,9 +125,13 @@ int filterProcessV2(void *frame, int stage) {
     // is scoped to this call, where the frame is known to be GR. The per-image object is
     // consumed after capture; session and request modes are untouched.
     int registration = withGrCaptureMode(filterRegisterV1, frame, stage);
-    if (registration != 0) return registration;
+    if (registration != 0) {
+        __android_log_print(ANDROID_LOG_WARN, kTag, "GR filterRegisterV1 failed: rc=%d", registration);
+        return registration;
+    }
     int result = withGrCaptureMode(filterProcessV1, frame, stage);
     withGrCaptureMode(filterUnregisterV1, frame, stage);
+    __android_log_print(ANDROID_LOG_INFO, kTag, "GR filterProcessV1 done: rc=%d", result);
     return result;
 }
 

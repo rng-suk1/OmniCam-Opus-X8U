@@ -15,6 +15,7 @@ add_library(jiege_native SHARED
     hncs_hdrt.cpp
     gr_basictone.cpp
     pop_path_remap.cpp
+    pop_sdr_jpeg.cpp
     natural_mode.cpp
     sunset_off.cpp
     gan_off.cpp

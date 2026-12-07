@@ -1324,6 +1324,7 @@ bool scatterYuvGpu(const YuvPlanes &f, const SoftFilter &filter, Transfer tr) {
 void grainHardwareBuffer(AHardwareBuffer *ahb, Transfer tr, YuvCoding coding) {
     AHardwareBuffer_Desc desc{};
     AHardwareBuffer_describe(ahb, &desc);
+    if (std::max(desc.width, desc.height) < 2000u) return;
     using LockPlanes = int (*)(AHardwareBuffer *, uint64_t, int32_t, const ARect *, AHardwareBuffer_Planes *);
     static auto lockPlanes = reinterpret_cast<LockPlanes>(dlsym(RTLD_DEFAULT, "AHardwareBuffer_lockPlanes"));
     AHardwareBuffer_Planes planes{};
@@ -1614,6 +1615,7 @@ void grainHostFrame(const HostFrame &f, Transfer tr) {
         img.detectJustification();
         msb = img.c.msb;
     }
+    if (std::max(f.w, f.h) < 2000) return;
     if (x100vi_grain::isX100viGrainActive()) {
         x100vi_grain::X100viGrainFrame xf{
             f.type == kYuvP010, f.y, f.uv, f.yStride, f.uvStride,
@@ -1635,6 +1637,7 @@ using RenderPlain = int (*)(void *, void *, const void *, const void *, int, int
 RenderPlain origPlain;
 int hookPlain(void *core, void *effect, const void *in, const void *out, int type, int matrix, int range, const void *param, int w, int h,
               int flags) {
+    applyPopFisheye(effect, "MsRender");
     const SoftFilter *filter = filterFor(param);
     gCaptureSoft.store(filter != nullptr);
     HostFrame f;

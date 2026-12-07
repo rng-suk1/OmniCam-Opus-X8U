@@ -44,9 +44,30 @@ public final class SoftLight {
     private static native void nativeSetHncsGrain(boolean masterMode, boolean enabled, int type, int amount, int size, int roughness, int color);
     private static native void nativeSetX100viGrain(boolean masterMode, boolean enabled, int strength, int size, boolean isAcros);
     public static native void nativeSetPopFisheye(boolean enable, boolean disableLut);
+    public static native void nativeSetPopSdr(boolean enable);
 
     private static volatile String lastHncsGrainState;
     private static volatile String lastX100viGrainState;
+
+    /** Syncs GR mode custom particle grain to the GPU capture grain pass. */
+    public static void syncGrGrain(float particleAmount, float particleSize, boolean isBw) {
+        if (particleAmount <= 0.0f) {
+            String key = "gr:0";
+            if (!key.equals(lastHncsGrainState)) {
+                lastHncsGrainState = key;
+                nativeSetHncsGrain(false, false, 1, 0, 40, 15, 0);
+            }
+            return;
+        }
+        int amount = Math.max(15, Math.min(100, Math.round(particleAmount / 3.0f * 90.0f)));
+        int size = Math.max(20, Math.min(100, Math.round((particleSize > 0.0f ? particleSize : 2.0f) / 3.0f * 90.0f)));
+        int color = isBw ? 0 : 18;
+        String key = "gr:" + amount + ":" + size + ":" + color;
+        if (!key.equals(lastHncsGrainState)) {
+            lastHncsGrainState = key;
+            nativeSetHncsGrain(true, true, 1, amount, size, 25, color);
+        }
+    }
 
     /** Syncs HNCS & X100VI Film Grain parameters to native; strictly isolated to real Master mode (never GR or gallery). */
     public static void syncHncsGrain(boolean realMaster) {

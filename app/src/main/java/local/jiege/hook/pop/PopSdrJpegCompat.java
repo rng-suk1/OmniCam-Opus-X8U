@@ -28,34 +28,45 @@ final class PopSdrJpegCompat {
             XposedBridge.hookAllMethods(apsProcessor, "onHeicReceived", new XC_MethodHook() {
                 @Override protected void beforeHookedMethod(MethodHookParam param) {
                     try {
-                        handle(param);
+                        handle(param, true);
                     } catch (Throwable t) {
-                        Log.e(TAG, "P010 compat failed", t);
+                        Log.e(TAG, "P010 compat (onHeicReceived) failed", t);
                     }
                 }
             });
-            Log.i(TAG, "P010 -> JPEG save compatibility installed, follows POP SDR style");
+            XposedBridge.hookAllMethods(apsProcessor, "onJpegReceived", new XC_MethodHook() {
+                @Override protected void beforeHookedMethod(MethodHookParam param) {
+                    try {
+                        handle(param, false);
+                    } catch (Throwable t) {
+                        Log.e(TAG, "P010 compat (onJpegReceived) failed", t);
+                    }
+                }
+            });
+            Log.i(TAG, "P010 -> JPEG save compatibility installed (onHeicReceived + onJpegReceived)");
         } catch (Throwable t) {
             Log.e(TAG, "P010 compat unavailable", t);
         }
     }
 
-    private static void handle(XC_MethodHook.MethodHookParam param) {
+    private static void handle(XC_MethodHook.MethodHookParam param, boolean fromHeic) {
         if (param.args == null || param.args.length < 1 || param.args[0] == null) return;
         Object result = param.args[0];
         if (!isRetroSdr(result)) return;
 
-        int bufferType = XposedHelpers.getIntField(result, "mBufferType");
-        if (bufferType == FORMAT_JPEG) return;
-        boolean heifInAps = false;
-        try {
-            heifInAps = XposedHelpers.getBooleanField(result, "mbHeifProcessInAps");
-        } catch (Throwable ignored) {}
-        if (heifInAps) return;
-
         Object copyObj = XposedHelpers.getObjectField(result, "mCopyBuffer");
         if (!(copyObj instanceof byte[])) return;
         byte[] src = (byte[]) copyObj;
+        // 已经是合法 JPEG（SOI 0xFF 0xD8）直接放行，避免重复编码或递归转发
+        if (src.length >= 2 && (src[0] & 0xFF) == 0xFF && (src[1] & 0xFF) == 0xD8) return;
+
+        if (fromHeic) {
+            boolean heifInAps = false;
+            try {
+                heifInAps = XposedHelpers.getBooleanField(result, "mbHeifProcessInAps");
+            } catch (Throwable ignored) {}
+            if (heifInAps) return;
+        }
 
         int width = XposedHelpers.getIntField(result, "mWidth");
         int height = XposedHelpers.getIntField(result, "mHeight");
@@ -66,7 +77,9 @@ final class PopSdrJpegCompat {
         long t0 = SystemClock.elapsedRealtime();
         byte[] nv21 = p010ToNv21(src, width, height, stride, scanline);
         if (nv21 == null) {
-            Log.i(TAG, "unsupported P010 shape or packing; conversion skipped");
+            Log.i(TAG, "unsupported P010 shape (" + (fromHeic ? "heic" : "jpeg")
+                    + " " + width + "x" + height + " stride=" + stride
+                    + " scanline=" + scanline + " len=" + src.length + "); conversion skipped");
             return;
         }
         byte[] jpeg = encode(nv21, width, height);
@@ -75,21 +88,33 @@ final class PopSdrJpegCompat {
         XposedHelpers.setObjectField(result, "mCopyBuffer", jpeg);
         XposedHelpers.setIntField(result, "mBufferType", FORMAT_JPEG);
         XposedHelpers.setLongField(result, "mDataSize", jpeg.length);
-        Log.i(TAG, "encoded " + width + "x" + height + " " + src.length
+        Log.i(TAG, "encoded (" + (fromHeic ? "heic->jpeg" : "jpeg-inplace") + ") "
+                + width + "x" + height + " " + src.length
                 + " -> " + jpeg.length + " bytes in "
                 + (SystemClock.elapsedRealtime() - t0) + "ms");
 
-        param.setResult(null);
-        XposedHelpers.callMethod(param.thisObject, "onJpegReceived", result);
+        if (fromHeic) {
+            param.setResult(null);
+            XposedHelpers.callMethod(param.thisObject, "onJpegReceived", result);
+        }
     }
 
     private static boolean isRetroSdr(Object result) {
         try {
             Object tag = XposedHelpers.getObjectField(result, "mApsRequestTag");
             if (tag == null) return false;
-            String mode = String.valueOf(XposedHelpers.getObjectField(tag, "mModeName"))
-                    .toLowerCase(Locale.ROOT);
-            if (!mode.contains("retro")) return false;
+            String mode = "";
+            try {
+                Object m = XposedHelpers.getObjectField(tag, "mModeName");
+                if (m != null) mode = String.valueOf(m);
+            } catch (Throwable ignored) {}
+            if (mode.isEmpty()) {
+                try {
+                    Object m = XposedHelpers.getObjectField(tag, "mCaptureMode");
+                    if (m != null) mode = String.valueOf(m);
+                } catch (Throwable ignored) {}
+            }
+            if (!mode.toLowerCase(Locale.ROOT).contains("retro")) return false;
             boolean ultraHdr = XposedHelpers.getBooleanField(tag, "mbUltraHdrEnable");
             return !ultraHdr;
         } catch (Throwable t) {

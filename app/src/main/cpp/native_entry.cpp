@@ -31,6 +31,7 @@ void onLibraryLoaded(const char *name, void *handle) {
     onLibraryLoadedForTeleSrOff(installHook, name, handle);
     onLibraryLoadedForGr(installHook, name, handle);
     onLibraryLoadedForSoftLight(installHook, name, handle);
+    onLibraryLoadedForPopSdr(installHook, name, handle);
     onLibraryLoadedForLutSlots(installHook, name, handle);
 }
 

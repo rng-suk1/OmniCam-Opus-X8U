@@ -1,6 +1,8 @@
 package local.jiege.hook.video;
 
 import android.util.Size;
+import android.widget.CompoundButton;
+import android.widget.Toast;
 import de.robv.android.xposed.XC_MethodHook;
 import de.robv.android.xposed.XposedBridge;
 import de.robv.android.xposed.XposedHelpers;
@@ -157,7 +159,93 @@ public final class OpenGateX8u {
         XposedBridge.hookAllMethods(videoMode, "fl", profileHook);
 
         patchSupportedList(classLoader);
+        guardLogDirectOutputSwitch(classLoader);
+        guardOpenGateLogConflict(classLoader);
         Log.i(TAG, "open gate hook installed");
+    }
+
+    /** 检查专业视频是否开启了 Log 色彩配置。 */
+    private static boolean isMasterVideoLogOn(ClassLoader classLoader) {
+        try {
+            Class<?> dmCls = XposedHelpers.findClassIfExists("com.oplus.camera.data.DataManager", classLoader);
+            Class<?> keysCls = XposedHelpers.findClassIfExists("p9.e", classLoader);
+            if (dmCls == null || keysCls == null) return false;
+            Object dm = XposedHelpers.callStaticMethod(dmCls, "getInstance");
+            Object logKey = XposedHelpers.getStaticObjectField(keysCls, "K0");
+            return "log".equals(XposedHelpers.callMethod(dm, "b", logKey, "sdr"));
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** X8U HAL 不支持 PRO_LOG_VIDEO_MODE + 4096x3072 片门全开流组合，双向互斥防止拒流卡死。 */
+    private static void guardOpenGateLogConflict(ClassLoader classLoader) {
+        try {
+            final Class<?> dmCls = XposedHelpers.findClassIfExists("com.oplus.camera.data.DataManager", classLoader);
+            final Class<?> keysCls = XposedHelpers.findClassIfExists("p9.e", classLoader);
+            final Class<?> keyFactory = XposedHelpers.findClassIfExists("bb.a", classLoader);
+
+            // 1. 兜底：分辨率为片门全开时，同步重置 DataManager 中的 Log 状态并关闭 PRO_LOG_VIDEO_MODE
+            XposedBridge.hookAllMethods(masterVideoMode, "vk", new XC_MethodHook() {
+                @Override protected void afterHookedMethod(MethodHookParam param) {
+                    if (!Boolean.TRUE.equals(param.getResult())) return;
+                    try {
+                        Object sizeType = XposedHelpers.callMethod(param.thisObject, "e7");
+                        if (OPEN_GATE_VALUE.equals(sizeType)) {
+                            if (dmCls != null && keysCls != null) {
+                                Object dm = XposedHelpers.callStaticMethod(dmCls, "getInstance");
+                                Object logKey = XposedHelpers.getStaticObjectField(keysCls, "K0");
+                                XposedHelpers.callMethod(dm, "g", logKey, "sdr");
+                            }
+                            param.setResult(Boolean.FALSE);
+                        }
+                    } catch (Throwable ignored) {}
+                }
+            });
+
+            // 2. 片门全开下用户点击开启 Log 时，自动将分辨率切回 4K，再正常开启 Log
+            Class<?> logPresenter = XposedHelpers.findClassIfExists("jh.f", classLoader);
+            if (logPresenter != null && dmCls != null && keyFactory != null) {
+                XposedBridge.hookAllMethods(logPresenter, "G2", new XC_MethodHook() {
+                    @Override protected void beforeHookedMethod(MethodHookParam param) {
+                        if (param.args.length < 2) return;
+                        if (!"log".equals(param.args[1])) return;
+                        try {
+                            Object sizeKey = XposedHelpers.callStaticMethod(keyFactory, "b", "pref_master_video_size_key");
+                            Object dm = XposedHelpers.callStaticMethod(dmCls, "getInstance");
+                            Object curSize = XposedHelpers.callMethod(dm, "b", sizeKey, "");
+                            if (OPEN_GATE_VALUE.equals(curSize)) {
+                                XposedHelpers.callMethod(dm, "g", sizeKey, "video_size_4kuhd");
+                                Log.i(TAG, "switched OpenGate -> 4K before enabling Log");
+                            }
+                        } catch (Throwable ignored) {}
+                    }
+                });
+            }
+        } catch (Throwable t) {
+            Log.e(TAG, "guard open gate log conflict unavailable", t);
+        }
+    }
+
+    /** X8U 原厂 HAL 不支持 Log LUT 硬件直出，点开“录制效果直出”开关时回弹并弹出提示。 */
+    private static void guardLogDirectOutputSwitch(ClassLoader classLoader) {
+        try {
+            Class<?> listener = XposedHelpers.findClassIfExists("lh.h", classLoader);
+            if (listener == null) return;
+            XposedBridge.hookAllMethods(listener, "onCheckedChanged", new XC_MethodHook() {
+                @Override protected void beforeHookedMethod(MethodHookParam param) {
+                    if (param.args.length < 2 || !Boolean.TRUE.equals(param.args[1])) return;
+                    if (param.args[0] instanceof CompoundButton) {
+                        CompoundButton btn = (CompoundButton) param.args[0];
+                        btn.setChecked(false);
+                        Toast.makeText(btn.getContext(), "X8U 硬件不支持，只能进行实时预览", Toast.LENGTH_SHORT).show();
+                    }
+                    param.setResult(null);
+                }
+            });
+        } catch (Throwable t) {
+            Log.e(TAG, "guard log direct output switch unavailable", t);
+        }
     }
 
     private static void patchSupportedList(ClassLoader classLoader) {
@@ -171,6 +259,7 @@ public final class OpenGateX8u {
                     String key = (String) param.args[0];
                     if (!key.startsWith("pref_video_size_key")
                             && !key.startsWith("pref_master_video_size_key")) return;
+                    if (key.startsWith("pref_master_video_size_key") && isMasterVideoLogOn(classLoader)) return;
                     Object res = param.getResult();
                     if (!(res instanceof List)) return;
                     @SuppressWarnings("unchecked")
