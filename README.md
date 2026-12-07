@@ -2,7 +2,7 @@
 
 基于上游 [OmniCam-Opus-Oss](https://github.com/benbaobaoshigemi/OmniCam-Opus-Oss) 适配 **OPPO Find X8 Ultra（PKJ110 / PKU110，`17.0.1.201`）** 的 KernelSU 模块与设置应用：理光 GR、POP、X10 滤镜与调色盘、大师色彩、自然模式、哈苏超清、移轴模式、柔光（弱 = HDF、中 = 1/4 黑柔、强 = 白柔）、XPAN 显影实况、XPan 取景净化、AI 灵感构图、4K 实况照片与 OpenGate 适配等。LSPosed 钩子加原生库在相机进程里工作，模块文件通过 KSU 绑定覆盖 `/odm` 配置。
 
-- **当前版本**：**Opus 3.4.1 X8U（`versionCode 619`）**
+- **当前版本**：**Opus 3.4.2 X8U（`versionCode 620`）**
 - **模块 ID**：`omnicam_muse_x8u`
 - **适配机型与系统**：OPPO Find X8 Ultra（PKJ110 / PKU110，`17.0.1.201`）
 - **适配相机 / 相册版本**：相机 `7.006.317` / 相册 `17.24.84`

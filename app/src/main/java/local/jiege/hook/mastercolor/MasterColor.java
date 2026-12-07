@@ -66,7 +66,7 @@ public final class MasterColor {
     private static final int CAMERA_SWITCH_MS = 300;
     // A new preview table is baked when the one in use is off by more than this (10-bit codes; 99th percentile over
     // the mid-tone and highlight nodes of the table), measured on the exact tables of the two keys.
-    private static final double PREVIEW_DISTANCE_CODES = 16;
+    private static final double PREVIEW_DISTANCE_CODES = 10;
     private static final int KEY_SETTINGS_OFFSET = 64;   // MCOLKEYA: magic, path, cct, 9 matrix floats, 3 AWB gains, then the look settings
     // The settings are re-read at most this often; the page applies a change without restarting the camera, so this is the wait.
     private static final long SETTING_INTERVAL_MS = 100;
@@ -98,6 +98,9 @@ public final class MasterColor {
     private static byte[] previewKey;
     private static final Map<String, String> lenses = new HashMap<>();
     private static volatile String previewDir;
+    private static volatile String lastValidPreviewDir;
+    private static volatile String lastValidPreviewLens;
+    private static volatile String activeLens;
     private static volatile String loadedDir;
     // When the preview last got a new table (the render thread uploaded it), and when the setting it answers changed.
     private static volatile long changeNanos, reloadedNanos, reportedChange;
@@ -434,6 +437,10 @@ public final class MasterColor {
             keyIdentity = null; // the next result writes a key for the new look
             previewResultAt = 0;
             if (!keepPreview) previewDir = null;
+            if ("oppo".equals(id)) {
+                lastValidPreviewDir = null;
+                lastValidPreviewLens = null;
+            }
             ++generation;
         }
         syncAwbSampler();
@@ -478,6 +485,15 @@ public final class MasterColor {
                     boolean fallback = false;
                     if (dir == null && inMaster && enabled) {
                         dir = previewDir;
+                        if (dir == null) {
+                            String cached = lastValidPreviewDir;
+                            String cachedLens = lastValidPreviewLens;
+                            String curLens = activeLens;
+                            if (cached != null && (curLens == null || curLens.equals(cachedLens))
+                                && new File(cached, "LMTLut0").exists()) {
+                                dir = cached;
+                            }
+                        }
                         fallback = true;
                     }
                     if (dir != null) {
@@ -575,6 +591,8 @@ public final class MasterColor {
             synchronized (MasterColor.class) {
                 if (request.generation != generation) return;
                 previewDir = dir;
+                lastValidPreviewDir = dir;
+                lastValidPreviewLens = request.lens;
             }
             if (request.leicaAwb) {
                 publishedAwbKey = finalKey;
@@ -850,6 +868,7 @@ public final class MasterColor {
         previewResultAt = now;
         noteCameraEv(metadata, id);
         String lens = lens(id);
+        if (lens != null) activeLens = lens;
         Integer cct = (Integer) read(metadata, AWB_CCT);
         float[] ccm = matrix((ColorSpaceTransform) read(metadata, CaptureResult.COLOR_CORRECTION_TRANSFORM));
         // The sensor-RGB styles (the Leica cameras) need the gains; the others bake without them.

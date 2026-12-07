@@ -1,3 +1,19 @@
+# OmniCam Opus 3.4.2 X8U 更新日志
+
+- **版本**：`Opus 3.4.2 X8U`（`versionCode: 620`）
+- **模块 ID**：`omnicam_muse_x8u`
+- **适配机型与系统**：OPPO Find X8 Ultra（PKJ110 / PKU110，`17.0.1.201`）
+- **适配相机 / 相册版本**：相机 `7.006.317` / 相册 `17.24.84`
+- **打包产物**：`OmniCam-Opus-3.4.2-X8U-KSU.zip`
+- **升级提示**：本次仅涉及 APK 改动，可直接覆盖安装 APK 并重启相机生效（或刷入完整 KSU 模块包）。
+
+## 改动详情
+- **实况视频流防掉色兜底（`MasterColor`）**：新增按镜头隔离的 `lastValidPreviewDir` 缓存，在同镜头 LUT 重烘间隙为实况视频流（`live/other LMT`）提供兜底，避免实况视频轨掉回原厂色，同时切焦段时自动失效防止跨镜头串色。
+- **预览色温精度收紧（`MasterColor`）**：将 `PREVIEW_DISTANCE_CODES` 由 `16` 收紧至 `10`，提升环境色温变化时预览 LUT 的跟手精度，缩小预览与成片色温落差。
+- **大师风格选项越界防护（`MasterStyle`）**：为 `label()` 与 `offered()` 增加索引边界保护，避免旧配置或异常索引触发越界崩溃。
+
+---
+
 # OmniCam Opus 3.4.1 X8U 更新日志
 
 - **版本**：`Opus 3.4.1 X8U`（`versionCode: 619`）

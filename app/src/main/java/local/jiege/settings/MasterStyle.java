@@ -55,11 +55,13 @@ public abstract class MasterStyle {
 
         /** The label shown for option `index`. */
         public String label(int index, IntLookup selections) {
-            return labelOf == null ? labels[index] : labelOf.get(index, selections);
+            int safe = index < 0 || index >= labels.length ? 0 : index;
+            return labelOf == null ? labels[safe] : labelOf.get(safe, selections);
         }
 
         /** Whether option `index` is offered for the current selections. */
         public boolean offered(int index, IntLookup selections) {
+            if (index < 0 || index >= ids.length) return false;
             return optionShown == null || optionShown.test(index, selections);
         }
 
