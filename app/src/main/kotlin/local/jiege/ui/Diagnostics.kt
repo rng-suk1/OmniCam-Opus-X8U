@@ -120,11 +120,21 @@ internal class InjectionState(
             return InjectionState(checks, health, shutters, shuttersToday, stale == 2)
         }
 
-        /** The module's camera libraries are bind-mounted over /odm, so they sit on another device. */
-        private fun moduleMounted(): Boolean = try {
-            Os.stat("/odm/lib64/libAlgoInterface.so").st_dev != Os.stat("/odm/lib64").st_dev
-        } catch (_: Exception) {
-            false
+        /**
+         * The module's camera libraries are bind-mounted over /odm, so they sit on another device; a VFS
+         * redirector keeps the device, then the files only the module adds decide.
+         */
+        private fun moduleMounted(): Boolean {
+            try {
+                if (Os.stat("/odm/lib64/libAlgoInterface.so").st_dev != Os.stat("/odm/lib64").st_dev) return true
+            } catch (_: Exception) {
+            }
+            return try {
+                Os.stat("/odm/etc/camera/meishe_lut/polaroid_sdr.mslut").st_size > 0L &&
+                    Os.stat("/odm/lib64/libBasicTonePhotoX10.so").st_size > 0L
+            } catch (_: Exception) {
+                false
+            }
         }
     }
 }

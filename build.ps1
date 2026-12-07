@@ -7,17 +7,7 @@ if (-not (Test-Path -LiteralPath $sdkProperties)) {
     if (-not $env:ANDROID_HOME) { throw 'Set ANDROID_HOME or create local.properties with sdk.dir.' }
     Set-Content -LiteralPath $sdkProperties -Encoding utf8NoBOM -Value ('sdk.dir=' + $env:ANDROID_HOME.Replace('\', '/'))
 }
-$drive = (70..90 | ForEach-Object { [char]$_ } | Where-Object { -not (Test-Path "$($_):\") } | Select-Object -Last 1)
-if (-not $drive) { throw 'No free drive letter for the Android build.' }
-subst "$($drive):" $project
-if ($LASTEXITCODE -ne 0) { throw 'Unable to map the build directory.' }
-try {
-    Push-Location "$($drive):\"
-    try {
-        & .\gradlew.bat :app:assembleRelease --console=plain
-        if ($LASTEXITCODE -ne 0) { throw 'Gradle build failed.' }
-    } finally { Pop-Location }
-} finally { subst "$($drive):" /D }
+& (Join-Path $project 'gradle.ps1') :app:assembleRelease
 $signed = Test-Path -LiteralPath (Join-Path $project 'port.keystore')
 if ($env:OMNICAM_KEYSTORE) { $signed = Test-Path -LiteralPath $env:OMNICAM_KEYSTORE }
 $apkFile = if ($signed) { 'app-release.apk' } else { 'app-release-unsigned.apk' }

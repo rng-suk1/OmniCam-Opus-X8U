@@ -210,16 +210,16 @@ otes.md`。
 
 OG 是全幅读出的专业视频（X10 布局）。App 在 OG 下不走多摄（SAT），每颗镜头单独打开物理相机，会话 opmode 为 `0x800B`，开 HDR 或 10bit 时为 `0x830B`。开放超广、主摄、3x 长焦三颗镜头，与原厂电影模式用物理单摄跑视频的三颗相同；10x 超长焦不开 OG。
 
-- UI layer（`payload/og/camera.oemlayer.uilayer.so`，`tools/opengate/uilayer/`）：会话里有 4080×3064 或 4096×3072 视频流时，把选传感器模式用的 caps 键换成私有键 `0x800000`（保留 Dolby 位 `0x2000` 和 60fps 位 `0x0200`）。只有 `post-fs-data.sh` 插入映射行成功（`merged/og_ready`）后，`post-mount.sh` 才挂载它。
+- UI layer（`payload/og/camera.oemlayer.uilayer.so`，`tools/opengate/uilayer/`）：会话里有 4080×3064 或 4096×3072 视频流时，把选传感器模式用的 caps 键换成私有键 `0x800000`（保留 Dolby 位 `0x2000` 和 60fps 位 `0x0200`；30fps 下超广带单曝光位 `0x0002`，主摄、长焦带 DCG 位 `0x0040`）。只有 `post-fs-data.sh` 插入映射行成功（`merged/og_ready`）后，`post-mount.sh` 才挂载它。
 - HW 配置（开机时在现行文件上插入，`payload/og/`）：
-  - 私有键映射到各镜头与 4K 同读出的全幅模式：主摄 7、超广 3、长焦 3；
+  - 私有键映射到各镜头与 4K 同读出的全幅模式：主摄 7、长焦 3；超广 30fps 走单曝光模式 2（与原厂 4K 超广一样不做两帧合成：暗处 AEC 会退到单曝光，若传感器仍是两帧模式，没用的短帧参与合成就会截黑），60fps 走 3；
   - 三颗镜头的物理单摄 `0x800B` 会话各加一行 SHDR，拿到和 4K 一样的 HDR 合成；
 - 调校（`tools/opengate/build_opengate.py` 从上一版 payload 生成）：全幅模式的 usecase 2（实时）和 usecase 0（OG 离线 IPE `OplusOfflineReprocess` 用的是 usecase 0）下，feature1 节点引用 4K 专业视频的 feature1 节点：
   - 主摄 21 / 31；
-  - 超广 22 / 23；
+  - 超广 mode 2 引用 4K 的 11 / 14（SDR、Log 用 11，HDR 用 14）；
   - 长焦 18 / 27。
 
-  只引用真实节点。超广 mode 3 自带 feature1 53/55 节点，先改到该节点下没有任何请求会用的值，再挂引用。
+  只引用真实节点。超广 mode 2 自带 feature1 53/55 节点，先改到该节点下没有任何请求会用的值，再挂引用。
 - 菜单（`camera_unit_feature_config.protobuf`）：`rear_main`、`rear_wide`、`rear_tele`、`rear_sat` 四个单元加 `video_size_open_gate`，并带 X10 的画幅规则；OG 时帧率 [60,120] 改为 30。`rear_ultra_tele` 不加。
 - 功能列表 `master.video.feature.list` 扩到 17 项：
   - 14：OG；

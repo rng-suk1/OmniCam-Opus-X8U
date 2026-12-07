@@ -169,6 +169,28 @@ uintptr_t processCore(void *object, void *input, void *output, void *parameters,
     return result;
 }
 
+// The HDRTransform library sees buffers only; the node around it has the frame (hdr_master.cpp). The node table has two entries:
+// the main image runs on the calling thread; the quick image (hdrTransformRefProcess) hands doHdrTransformRefProcess to a worker thread
+// and waits for it, so its frame is published to every thread for the length of the call, one call at a time.
+uintptr_t (*originalHdrTransformProcess)(void *);
+uintptr_t (*originalHdrTransformRefProcess)(void *);
+
+uintptr_t hdrTransformProcess(void *frame) {
+    masterColorSetHdrFrame(frame);
+    uintptr_t result = originalHdrTransformProcess(frame);
+    masterColorSetHdrFrame(nullptr);
+    return result;
+}
+
+uintptr_t hdrTransformRefProcess(void *frame) {
+    static std::mutex quickMutex;
+    std::lock_guard<std::mutex> lock(quickMutex);
+    masterColorSetQuickHdrFrame(frame);
+    uintptr_t result = originalHdrTransformRefProcess(frame);
+    masterColorSetQuickHdrFrame(nullptr);
+    return result;
+}
+
 uintptr_t loadLut(void *object, int mode) {
     // Intermediate ODT passes carry no profile; they keep the object's current LUTs.
     if (activeProfile != kUnknown) {
@@ -198,6 +220,10 @@ void hookAlgoInterface(HookFunction hook, void *handle) {
         static_cast<char *>(info.dli_fbase) + 0x1420188);
     hookExport(hook, handle, lmtSymbol, reinterpret_cast<void *>(getLmtParams),
                reinterpret_cast<void **>(&originalGetLmtParams), kTag);
+    hookExport(hook, handle, "_ZN7android19hdrTransformProcessEPNS_15AlgoProcessDataE", reinterpret_cast<void *>(hdrTransformProcess),
+               reinterpret_cast<void **>(&originalHdrTransformProcess), kTag);
+    hookExport(hook, handle, "_ZN7android22hdrTransformRefProcessEPNS_15AlgoProcessDataE", reinterpret_cast<void *>(hdrTransformRefProcess),
+               reinterpret_cast<void **>(&originalHdrTransformRefProcess), kTag);
     filterProcessV1 = reinterpret_cast<decltype(filterProcessV1)>(
         dlsym(handle, "_ZN7android15doFilterProcessEPNS_15AlgoProcessDataEi"));
     filterRegisterV1 = reinterpret_cast<decltype(filterRegisterV1)>(

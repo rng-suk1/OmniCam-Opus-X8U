@@ -1,6 +1,6 @@
 # OmniCam Opus
 
-Find X9 Ultra（PMA110）的 KernelSU 模块与设置应用：理光 GR、POP、X10 滤镜与调色盘、大师色彩、自然模式、哈苏超清、移轴模式、柔光（弱 = HDF、中 = 1/4 黑柔、强 = 白柔）、XPAN 显影实况、XPan 取景净化、AI 灵感构图（云端建议）、专业视频 OpenGate（0.6x / 1x / 3x 全幅读出，SDR / HDR / O-Log2）。LSPosed 钩子加原生库在相机进程里工作，模块文件通过 KSU 绑定覆盖 `/odm` 配置。当前版本 **Opus 3.0.0（versionCode 525）**。
+Find X9 Ultra（PMA110）的 KernelSU 模块与设置应用：理光 GR、POP、X10 滤镜与调色盘、大师色彩、自然模式、哈苏超清、移轴模式、柔光（弱 = HDF、中 = 1/4 黑柔、强 = 白柔）、XPAN 显影实况、XPan 取景净化、AI 灵感构图（云端建议）、专业视频 OpenGate（0.6x / 1x / 3x 全幅读出，SDR / HDR / O-Log2）。LSPosed 钩子加原生库在相机进程里工作，模块文件通过 KSU 绑定覆盖 `/odm` 配置。当前版本 **Opus 3.4.0（versionCode 529）**。
 
 ## 目录
 

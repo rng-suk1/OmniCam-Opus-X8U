@@ -28,11 +28,22 @@ public final class UnmountedGuard {
 
     private UnmountedGuard() {}
 
+    /** Files the module adds and the stock ROM does not have, for a VFS redirector that keeps the directory's device. */
+    private static final String MODULE_LUT = "/odm/etc/camera/meishe_lut/polaroid_sdr.mslut";
+    private static final String MODULE_LIBRARY = "/odm/lib64/libBasicTonePhotoX10.so";
+
     /** Both the config binds under /odm/etc and the library binds under /odm/lib64 are there. */
     public static boolean filesMounted() {
         try {
-            return Os.stat(FEATURE_CONFIG).st_dev != Os.stat("/odm/etc/camera/config").st_dev
-                && Os.stat(ROUTED_LIBRARY).st_dev != Os.stat("/odm/lib64").st_dev;
+            if (Os.stat(FEATURE_CONFIG).st_dev != Os.stat("/odm/etc/camera/config").st_dev
+                && Os.stat(ROUTED_LIBRARY).st_dev != Os.stat("/odm/lib64").st_dev) {
+                return true;
+            }
+        } catch (Exception ignored) {
+            // fall through to the module-only files
+        }
+        try {
+            return Os.stat(MODULE_LUT).st_size > 0 && Os.stat(MODULE_LIBRARY).st_size > 0;
         } catch (Exception error) {
             return false;
         }

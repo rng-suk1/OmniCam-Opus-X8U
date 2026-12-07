@@ -47,6 +47,7 @@ import local.jiege.hook.shutter.CameraSoundForced;
 import local.jiege.hook.shutter.ShutterSound;
 import local.jiege.hook.shutter.ShutterSoundChoice;
 import local.jiege.hook.softlight.SoftLight;
+import local.jiege.hook.softlight.SoftLightPreview;
 import local.jiege.hook.tilt.TiltShiftCapture;
 import local.jiege.hook.unlock25mp.Unlock25mp;
 import local.jiege.hook.watermark.ModelSpoof;
@@ -174,6 +175,7 @@ public final class ModuleEntry implements IXposedHookLoadPackage, IXposedHookZyg
             XpanViewfinderClean.installCamera(classLoader);
             VideoWatermarkGuard.installCamera(classLoader);
             SoftLight.installCamera(classLoader);
+            SoftLightPreview.installCamera();
             MasterLutSlots.installCamera(classLoader);
             ModuleEffects.installCamera(classLoader);
             MasterContrast.installCamera(classLoader);
