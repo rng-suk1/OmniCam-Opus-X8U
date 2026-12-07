@@ -5,10 +5,13 @@ import de.robv.android.xposed.IXposedHookZygoteInit;
 import de.robv.android.xposed.callbacks.XC_LoadPackage;
 import local.jiege.hook.common.CameraLogMirror;
 import local.jiege.hook.common.Log;
+import local.jiege.hook.common.Settings;
 import local.jiege.hook.common.Symbols;
+import local.jiege.settings.ModuleSettings;
 import local.jiege.hook.aicomposition.AiComposition;
 import local.jiege.hook.capture.CaptureDumps;
 import local.jiege.hook.capture.RecipeExifWriter;
+import local.jiege.hook.livephoto.LivePhotoDuration;
 import local.jiege.hook.livephoto.Photo4kLivePhoto;
 import local.jiege.hook.filterpanel.LegacyFilterPanel;
 import local.jiege.hook.filters.FilterGroupInjector;
@@ -107,6 +110,11 @@ public final class ModuleEntry implements IXposedHookLoadPackage, IXposedHookZyg
             CameraSoundForced.installSystem(classLoader);
             BatchWatermark.installSystem(classLoader);
         } else if (GALLERY.equals(param.packageName)) {
+            if (Settings.get(ModuleSettings.EMERGENCY_STOCK_MODE)) {
+                Log.i("ModuleEntry", "emergency stock mode active in gallery, hooks skipped");
+                UnmountedGuard.installGallery();
+                return;
+            }
             Symbols.install("gallery", classLoader, param.appInfo.sourceDir, param.appInfo.dataDir);
             AddressNavigation.installGallery(classLoader);
             GalleryRecipeDetails.installGallery(classLoader);
@@ -127,6 +135,12 @@ public final class ModuleEntry implements IXposedHookLoadPackage, IXposedHookZyg
             GallerySortSize.installGallery(classLoader);
             Log.guard("LeicaWatermark", "leica watermark", () -> local.jiege.hook.watermark.LeicaWatermark.installGallery(classLoader));
         } else if (CAMERA.equals(param.packageName)) {
+            if (Settings.get(ModuleSettings.EMERGENCY_STOCK_MODE)) {
+                Log.i("ModuleEntry", "emergency stock mode active in camera, hooks skipped");
+                Symbols.install("camera", classLoader, param.appInfo.sourceDir, param.appInfo.dataDir);
+                UnmountedGuard.installCamera(classLoader);
+                return;
+            }
             // Without the module's /odm files the native hooks would feed the stock libraries the
             // ported POP settings and LUTs, so the guard decides first.
             if (!UnmountedGuard.filesMounted()) {
@@ -183,6 +197,7 @@ public final class ModuleEntry implements IXposedHookLoadPackage, IXposedHookZyg
             QuickRuler.installCamera(classLoader);
             RecipeExifWriter.installCamera(classLoader);
             Photo4kLivePhoto.installCamera(classLoader);
+            LivePhotoDuration.installCamera(classLoader);
         }
     }
 }

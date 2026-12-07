@@ -202,6 +202,10 @@ internal fun HomeScreen(
     onOpenLog: () -> Unit,
 ) {
     val context = LocalContext.current
+    val store = remember { SettingsStore(context) }
+    val scope = rememberCoroutineScope()
+    var emergencyStock by remember { mutableStateOf(store.get(ModuleSettings.EMERGENCY_STOCK_MODE)) }
+    var emergencyBusy by remember { mutableStateOf(false) }
     val state = rememberInjectionState()
     val moduleVersion = rememberVersionName(context.packageName)
     val cameraVersion = rememberVersionName(CAMERA_PACKAGE)
@@ -230,6 +234,36 @@ internal fun HomeScreen(
                     .padding(top = 12.dp)
                     .fillMaxWidth(),
             )
+        }
+        item(key = "emergency_fallback") {
+            UiGroup(title = "应急兜底", modifier = cardModifier) {
+                CouiSwitchRow(
+                    title = "应急原厂模式",
+                    summary = if (emergencyStock) {
+                        "已屏蔽相机与相册的全部钩子与 Native 库，关闭后自动恢复"
+                    } else {
+                        "模块异常但急需用相机时开启，一键屏蔽模块钩子兜底"
+                    },
+                    checked = emergencyStock,
+                    loading = emergencyBusy,
+                    onCheckedChange = { on ->
+                        emergencyStock = on
+                        store.set(ModuleSettings.EMERGENCY_STOCK_MODE, on)
+                        emergencyBusy = true
+                        scope.launch {
+                            val rootOk = withContext(Dispatchers.IO) { forceStopCameraAndGallery() }
+                            emergencyBusy = false
+                            val msg = when {
+                                on && rootOk -> "已屏蔽全部模块钩子并重启相机与相册"
+                                on -> "已屏蔽全部模块钩子（请手动强停相机与相册生效）"
+                                rootOk -> "已恢复模块钩子并重启相机与相册"
+                                else -> "已恢复模块钩子（请手动重启相机与相册生效）"
+                            }
+                            Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                        }
+                    },
+                )
+            }
         }
         item(key = "diagnostics") {
             val checks = state.value?.checks
@@ -1149,5 +1183,18 @@ private fun rememberVersionName(packageName: String): String {
         } catch (_: Exception) {
             "未安装"
         }
+    }
+}
+
+private fun forceStopCameraAndGallery(): Boolean {
+    val script = """
+        am force-stop com.oplus.camera
+        am force-stop com.coloros.gallery3d
+    """.trimIndent()
+    return try {
+        val proc = ProcessBuilder("su", "-c", script).redirectErrorStream(true).start()
+        proc.waitFor() == 0
+    } catch (_: Throwable) {
+        false
     }
 }

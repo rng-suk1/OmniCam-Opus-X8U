@@ -8,6 +8,9 @@ public final class ModuleSettings {
     /** SharedPreferences file name in the module app. */
     public static final String FILE = "module_settings";
 
+    /** Emergency stock fallback: bypass all camera/gallery hooks and restore stock state. */
+    public static final String EMERGENCY_STOCK_MODE = "emergency_stock_mode";
+
     /** POP: let POP use photo mode's 25M output size decision in good light. */
     public static final String POP_HIGH_PIXEL = "pop_high_pixel";
     /** POP captures as SDR (8-bit JPEG) instead of Ultra HDR. */
@@ -216,6 +219,9 @@ public final class ModuleSettings {
     public static final String PHOTO_4K_LIVE_PHOTO = "photo_4k_live_photo";
     /** Master mode: upgrade Live Photo video resolution to 4K (applies after the camera restarts). */
     public static final String MASTER_4K_LIVE_PHOTO = "master_4k_live_photo";
+    /** Camera Live Photo capture max duration override (3-10s, default 3s, applies after the camera restarts). */
+    public static final String LIVE_PHOTO_DURATION_CUSTOM = "live_photo_duration_custom";
+    public static final String LIVE_PHOTO_DURATION_SEC = "live_photo_duration_sec";
 
     private ModuleSettings() {}
 
@@ -241,6 +247,7 @@ public final class ModuleSettings {
 
     public static int defaultInt(String key) {
         if (SHUTTER_VOLUME.equals(key)) return 60;
+        if (LIVE_PHOTO_DURATION_SEC.equals(key)) return 3;
         if (SHUTTER_SOUND.equals(key)) return SHUTTER_SOUND_MODERN;
         if (FILTER_PANEL_TRIGGER.equals(key)) return FILTER_PANEL_SWIPE_UP;
         if (NATURAL_SOFTEN.equals(key)) return 0;
@@ -257,6 +264,8 @@ public final class ModuleSettings {
 
     public static boolean defaultValue(String key) {
         switch (key) {
+            case EMERGENCY_STOCK_MODE:
+            case LIVE_PHOTO_DURATION_CUSTOM:
             case SHUTTER_ALWAYS:
             case SHUTTER_VOLUME_CUSTOM:
             case VIDEO_FILTER_HIGH_SPEC:

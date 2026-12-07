@@ -46,6 +46,8 @@ internal fun OtherModesScreen(
     ) {
         item(key = "photo") {
             var natural by remember { mutableStateOf(store.get(ModuleSettings.NATURAL_MODE)) }
+            var liveDurationCustom by remember { mutableStateOf(store.get(ModuleSettings.LIVE_PHOTO_DURATION_CUSTOM)) }
+            var liveDurationSec by remember { mutableStateOf(store.getInt(ModuleSettings.LIVE_PHOTO_DURATION_SEC).coerceIn(3, 6)) }
             UiGroup(title = "拍照") {
                 CouiSettingSwitch(
                     store = store,
@@ -60,6 +62,34 @@ internal fun OtherModesScreen(
                     title = "大师模式 4K 实况照片",
                     summary = "将大师模式的实况视频分辨率提升至 4K/超清（4:3 2944×2208 / 16:9 3456×1936）",
                 )
+                UiDivider()
+                CouiSettingSwitch(
+                    store = store,
+                    key = ModuleSettings.LIVE_PHOTO_DURATION_CUSTOM,
+                    title = "自定义实况拍摄时长",
+                    summary = "自定义相机实况照片最大录制时长（3–6 秒，重启相机生效）",
+                    onChange = { liveDurationCustom = it },
+                )
+                AnimatedVisibility(visible = liveDurationCustom) {
+                    Column {
+                        UiDivider()
+                        CouiSliderRow(
+                            title = "实况最大时长",
+                            valueLabel = "${liveDurationSec} 秒",
+                            value = liveDurationSec.toFloat(),
+                            valueRange = 3f..6f,
+                            steps = 2,
+                            showTickMarks = true,
+                            resetLabel = if (liveDurationSec != 3) "默认 3 秒" else null,
+                            onReset = {
+                                liveDurationSec = 3
+                                store.setInt(ModuleSettings.LIVE_PHOTO_DURATION_SEC, 3)
+                            },
+                            onValueChange = { liveDurationSec = kotlin.math.round(it).toInt().coerceIn(3, 6) },
+                            onValueChangeFinished = { store.setInt(ModuleSettings.LIVE_PHOTO_DURATION_SEC, liveDurationSec) },
+                        )
+                    }
+                }
                 UiDivider()
                 CouiSettingSwitch(
                     store = store,
