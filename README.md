@@ -1,6 +1,11 @@
-# OmniCam Opus
+# OmniCam Opus X8U
 
-Find X9 Ultra（PMA110）的 KernelSU 模块与设置应用：理光 GR、POP、X10 滤镜与调色盘、大师色彩、自然模式、哈苏超清、移轴模式、柔光（弱 = HDF、中 = 1/4 黑柔、强 = 白柔）、XPAN 显影实况、XPan 取景净化、AI 灵感构图（云端建议）、专业视频 OpenGate（0.6x / 1x / 3x 全幅读出，SDR / HDR / O-Log2）。LSPosed 钩子加原生库在相机进程里工作，模块文件通过 KSU 绑定覆盖 `/odm` 配置。当前版本 **Opus 3.4.0（versionCode 529）**。
+基于上游 [OmniCam-Opus-Oss](https://github.com/benbaobaoshigemi/OmniCam-Opus-Oss) 适配 **OPPO Find X8 Ultra（PKJ110 / PKU110，`17.0.1.201`）** 的 KernelSU 模块与设置应用：理光 GR、POP、X10 滤镜与调色盘、大师色彩、自然模式、哈苏超清、移轴模式、柔光（弱 = HDF、中 = 1/4 黑柔、强 = 白柔）、XPAN 显影实况、XPan 取景净化、AI 灵感构图、4K 实况照片与 OpenGate 适配等。LSPosed 钩子加原生库在相机进程里工作，模块文件通过 KSU 绑定覆盖 `/odm` 配置。
+
+- **当前版本**：**Opus 3.4.1 X8U（`versionCode 619`）**
+- **模块 ID**：`omnicam_muse_x8u`
+- **适配机型与系统**：OPPO Find X8 Ultra（PKJ110 / PKU110，`17.0.1.201`）
+- **适配相机 / 相册版本**：相机 `7.006.317` / 相册 `17.24.84`
 
 ## 目录
 
@@ -23,14 +28,13 @@ Find X9 Ultra（PMA110）的 KernelSU 模块与设置应用：理光 GR、POP、
 
 ## 构建
 
-环境：Windows、JDK 17、Android SDK 37、NDK 29.0.14206865、CMake 3.22.1、Python（含 numpy、pycryptodome）、Git for Windows。`local.properties` 写 `sdk.dir=…`（已忽略）。
+环境：macOS / Linux / Windows、JDK 17、Android SDK 37、NDK 29.0.14206865、CMake 3.22.1、Python（含 numpy、pycryptodome）。`local.properties` 写 `sdk.dir=…`（已忽略）。
 
-```powershell
-$env:OMNICAM_PYTHON = 'python'
-.\build.ps1
+```bash
+./gradlew assembleRelease
 ```
 
-`build.ps1` 先跑色彩目录检查、离线测试和脚本语法检查，再 `assembleRelease`。根目录有 `port.keystore`（已忽略；别名 grport）或设置 `OMNICAM_KEYSTORE`，且密钥库密码由 Gradle 属性 `omnicam.keystore.password`（写在用户目录的 `~/.gradle/gradle.properties`，不入库）或环境变量 `OMNICAM_KEYSTORE_PASSWORD` 给出时，产出签名 APK 并打包 `OmniCam-<版本>-KSU.zip`（module.prop 的 version，空格换成连字符），否则只产出未签名 APK。APK、zip 是构建产物，不入库，发布包放工作区的 `发布\Muse\`。
+Windows 下也可运行 `.\build.ps1`。根目录有 `port.keystore`（已忽略；别名 grport）或设置 `OMNICAM_KEYSTORE`，且密钥库密码由 Gradle 属性 `omnicam.keystore.password`（写在用户目录的 `~/.gradle/gradle.properties`，不入库）或环境变量 `OMNICAM_KEYSTORE_PASSWORD` 给出时，产出签名 APK；否则只产出未签名 APK。最终打包为 `OmniCam-Opus-<版本>-X8U-KSU.zip`。
 
 ## 发布与版本
 
